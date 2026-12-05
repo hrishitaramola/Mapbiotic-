@@ -1,0 +1,213 @@
+<title>India Antibiogram Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a clinical reference used by doctors
+   IDEA a printed hospital antibiogram, laid over a tile map of India's states
+   PICTURE state tile map coloured by pooled % susceptible for the chosen bug and drug
+   COLOUR white ground, ink #10131a, prussian #0b4f8a for susceptible, carmine #c1121f for resistant
+   TYPE Literata 600 display + Literata text
+   LAYOUT laptop: controls across the top, map left, state antibiogram right; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8eaee);--mute:light-dark(#5a6070,#9aa1ad);--rule:light-dark(#dfe2e8,#2a2f38);--panel:light-dark(#f6f7f9,#161a21);--hi:light-dark(#0b4f8a,#5aa2e6);--mid:light-dark(#b07a00,#e0a83a);--lo:light-dark(#c1121f,#f0606a);--none:light-dark(#eceef2,#1f242c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Literata,Georgia,serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1340px;margin:auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px;font-weight:600}
+h2{font-size:22px;line-height:1.2;margin:0 0 10px;font-weight:600}
+p{margin:0 0 10px}
+.lede{color:var(--mute);max-width:70ch}
+.warn{border-left:3px solid var(--lo);padding:8px 12px;background:var(--panel);font-size:14px;margin:14px 0 0;max-width:90ch}
+.ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:18px 0 14px}
+label{font-size:14px;color:var(--mute);display:grid;gap:4px}
+select,input{font:16px Literata,Georgia,serif;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:8px 10px;min-height:44px}
+button{font:600 15px Literata,Georgia,serif;border-radius:6px;padding:10px 16px;min-height:44px;cursor:pointer;border:1px solid var(--hi);background:var(--hi);color:var(--bg)}
+button.ghost{background:transparent;color:var(--hi)}
+button:hover{filter:brightness(1.1)}button:focus-visible,select:focus-visible,input:focus-visible,.tile:focus-visible{outline:2px solid var(--hi);outline-offset:2px}
+.main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.map{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}
+.tile{aspect-ratio:1;border-radius:4px;background:var(--none);color:var(--ink);display:flex;flex-direction:column;justify-content:space-between;padding:4px 5px;cursor:pointer;border:2px solid transparent;font-size:12px;line-height:1.1;text-align:left;font-family:inherit}
+.tile b{font-size:13px;font-weight:600}
+.tile span{font-size:clamp(11px,1.6vw,16px);font-weight:600;font-variant-numeric:tabular-nums;align-self:end}
+.tile.sel{border-color:var(--ink)}
+.tile.d{color:#fff}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin-top:12px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:18px}
+.rows{display:grid;gap:6px;margin:10px 0}
+.row{display:grid;grid-template-columns:minmax(8em,11em) minmax(0,1fr) 3.4em;gap:10px;align-items:center;font-size:14px}
+.bar{height:14px;background:var(--none);border-radius:3px;position:relative}
+.bar>div{height:100%;border-radius:3px}
+.bar>em{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);opacity:.7}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.small{font-size:13px;color:var(--mute)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:12px}
+.abx{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:8px 14px;margin:14px 0}
+.abx label{grid-template-columns:minmax(0,1fr) 5.5em;align-items:center;color:var(--ink)}
+.msg{font-size:14px;margin-left:10px}
+a{color:var(--hi)}
+details summary{cursor:pointer;font-weight:600}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.tile{padding:2px 3px}.tile b{font-size:10px}.row{grid-template-columns:minmax(6em,8em) minmax(0,1fr) 3em}}
+</style>
+
+<section class="band">
+  <h1>India antibiogram map</h1>
+  <p class="lede">Pooled percent susceptible, by state, from antibiograms that hospital labs add here. Pick an organism and a drug to colour the map; pick a state to see its full local antibiogram beside the national ICMR surveillance figure.</p>
+  <p class="warn"><b>Decision support only.</b> Pooled state figures mix hospitals, specimens and patient groups. Your own hospital's antibiogram, the patient's culture result and the <a href="https://www.icmr.gov.in/guidelines">ICMR treatment guidelines</a> come first. Check each entry's source, year and isolate count before using it.</p>
+
+  <div class="ctl">
+    <label for="org">Organism<select id="org"></select></label>
+    <label for="abx">Antibiotic<select id="abx"></select></label>
+    <label for="since">Data from<select id="since"><option value="0">Any year</option><option value="2022">2022 onward</option><option value="2024" selected>2024 onward</option><option value="2025">2025 onward</option></select></label>
+    <span class="small" id="status">Connecting to shared data…</span>
+  </div>
+
+  <div class="main">
+    <div>
+      <div class="map" id="map" role="group" aria-label="States and union territories"></div>
+      <div class="legend">
+        <span><i style="background:var(--hi)"></i>80% or more susceptible</span>
+        <span><i style="background:var(--mid)"></i>60–79%</span>
+        <span><i style="background:var(--lo)"></i>Under 60%</span>
+        <span><i style="background:var(--none)"></i>No local data</span>
+      </div>
+      <p class="small" style="margin-top:8px">Tile map: each state or UT is one square in its rough position. It is not to scale and does not show boundaries. Figures under 30 isolates are shown but outlined as low-confidence.</p>
+    </div>
+    <div class="panel" id="side"></div>
+  </div>
+</section>
+
+<section class="band">
+  <h2 id="addh">Add your hospital's antibiogram</h2>
+  <p class="small">One entry per organism. Fill in only the drugs your lab tested. Use cumulative %S from your annual antibiogram (CLSI M39 style: first isolate per patient). Entries are visible to everyone who opens this page.</p>
+  <form id="f" class="panel">
+    <div class="form">
+      <label for="fState">State / UT<select id="fState" required></select></label>
+      <label for="fCity">City<input id="fCity" required maxlength="60"></label>
+      <label for="fFac">Hospital or lab<input id="fFac" required maxlength="100"></label>
+      <label for="fYear">Year of data<input id="fYear" type="number" min="2015" max="2030" required></label>
+      <label for="fSet">Setting<select id="fSet"><option>All</option><option>OPD</option><option>Ward</option><option>ICU</option></select></label>
+      <label for="fSpec">Specimen<select id="fSpec"><option>All</option><option>Urine</option><option>Blood</option><option>Respiratory</option><option>Pus / wound</option><option>Sterile fluid</option></select></label>
+      <label for="fOrg">Organism<select id="fOrg"></select></label>
+      <label for="fN">Isolates tested (n)<input id="fN" type="number" min="1" max="100000" required></label>
+    </div>
+    <div class="abx" id="fAbx"></div>
+    <button type="submit">Save antibiogram</button><span class="msg" id="fMsg" role="status"></span>
+  </form>
+</section>
+
+<section class="band">
+  <details>
+    <summary>National reference figures and sources</summary>
+    <div class="scroll" style="margin-top:12px"><table id="natT"></table></div>
+    <p class="small" style="margin-top:10px">Figures as quoted from the ICMR AMR Surveillance Network annual reports (2023 and 2024 data). Some were taken from published summaries of the reports; check them against the <a href="https://www.icmr.gov.in/icmrobject/uploads/Report/1763981012_icmramrsnannualreport2024.pdf">ICMR AMRSN 2024 report</a>. Blank drugs had no figure that could be confirmed.</p>
+  </details>
+</section>
+
+<script>
+{
+const STATES=[["JK","Jammu & Kashmir",2,0],["LA","Ladakh",3,0],["CH","Chandigarh",1,1],["PB","Punjab",2,1],["HP","Himachal Pradesh",3,1],["HR","Haryana",2,2],["UK","Uttarakhand",3,2],["SK","Sikkim",5,2],["AR","Arunachal Pradesh",8,2],["RJ","Rajasthan",1,3],["DL","Delhi",2,3],["UP","Uttar Pradesh",3,3],["BR","Bihar",4,3],["WB","West Bengal",5,3],["AS","Assam",7,3],["NL","Nagaland",8,3],["GJ","Gujarat",1,4],["MP","Madhya Pradesh",2,4],["CG","Chhattisgarh",3,4],["JH","Jharkhand",4,4],["ML","Meghalaya",6,4],["MN","Manipur",8,4],["DD","Dadra NH & Daman Diu",0,5],["MH","Maharashtra",2,5],["TS","Telangana",3,5],["OD","Odisha",4,5],["TR","Tripura",6,5],["MZ","Mizoram",7,5],["GA","Goa",1,6],["KA","Karnataka",2,6],["AP","Andhra Pradesh",3,6],["LD","Lakshadweep",0,7],["KL","Kerala",2,7],["TN","Tamil Nadu",3,7],["PY","Puducherry",4,7],["AN","Andaman & Nicobar",6,7]];
+const SN=Object.fromEntries(STATES.map(s=>[s[0],s[1]]));
+const ORGS={
+ "E. coli":["Ampicillin","Ciprofloxacin","Cotrimoxazole","Cefotaxime/Ceftriaxone","Ceftazidime","Piperacillin-tazobactam","Amikacin","Gentamicin","Nitrofurantoin","Fosfomycin","Ertapenem","Imipenem","Meropenem","Colistin"],
+ "Klebsiella pneumoniae":["Ciprofloxacin","Cotrimoxazole","Cefotaxime/Ceftriaxone","Ceftazidime","Piperacillin-tazobactam","Amikacin","Gentamicin","Nitrofurantoin","Ertapenem","Imipenem","Meropenem","Ceftazidime-avibactam","Colistin"],
+ "Pseudomonas aeruginosa":["Ceftazidime","Cefepime","Piperacillin-tazobactam","Amikacin","Ciprofloxacin","Levofloxacin","Imipenem","Meropenem","Colistin"],
+ "Acinetobacter baumannii":["Ceftazidime","Cefoperazone-sulbactam","Amikacin","Cotrimoxazole","Minocycline","Tigecycline","Imipenem","Meropenem","Colistin"],
+ "Staphylococcus aureus":["Oxacillin/Cefoxitin (MSSA)","Erythromycin","Clindamycin","Cotrimoxazole","Doxycycline","Linezolid","Vancomycin","Teicoplanin"],
+ "Enterococcus spp.":["Ampicillin","High-level gentamicin","Nitrofurantoin","Linezolid","Vancomycin","Teicoplanin"],
+ "Salmonella Typhi":["Ampicillin","Chloramphenicol","Cotrimoxazole","Ciprofloxacin","Ceftriaxone","Azithromycin"]
+};
+// National reference: v = % susceptible unless r:true (then % resistant). Only figures found in ICMR AMRSN reports or their published summaries.
+const NAT={
+ "E. coli":{"Imipenem":{v:57.6,y:2024,p:62.7},"Meropenem":{v:62.9,y:2024,p:66.0},"Amikacin":{v:72.5,y:2024,p:68.2}},
+ "Klebsiella pneumoniae":{"Cefotaxime/Ceftriaxone":{v:20.3,y:2024,p:17.3,note:"cefotaxime"},"Ceftazidime":{v:23.7,y:2024,p:18.1},"Amikacin":{v:39.9,y:2024,p:34.5},"Meropenem":{v:35.1,y:2024,sec:1},"Imipenem":{v:35.6,y:2023,sec:1},"Piperacillin-tazobactam":{v:26.0,y:2024,sec:1,note:"another summary gives 29.2%"}},
+ "Pseudomonas aeruginosa":{"Imipenem":{v:43,r:1,y:2024,sec:1},"Meropenem":{v:38,r:1,y:2024,sec:1}},
+ "Acinetobacter baumannii":{"Minocycline":{v:72,y:2023,note:"most active after colistin"}},
+ "Salmonella Typhi":{"Ceftriaxone":{v:98,y:2024}}
+};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const col=p=>p==null?"var(--none)":p>=80?"var(--hi)":p>=60?"var(--mid)":"var(--lo)";
+let entries=[],sel="DL",db=null,uid=null,canAdmin=false;
+const opts=(a,v)=>a.map(x=>`<option${x===v?" selected":""}>${esc(x)}</option>`).join("");
+$("org").innerHTML=opts(Object.keys(ORGS),"Klebsiella pneumoniae");
+$("fOrg").innerHTML=opts(Object.keys(ORGS));
+$("fState").innerHTML=STATES.slice().sort((a,b)=>a[1].localeCompare(b[1])).map(s=>`<option value="${s[0]}">${esc(s[1])}</option>`).join("");
+$("fYear").value=new Date().getFullYear()-1;
+function fillAbx(){const o=$("org").value,prev=$("abx").value;$("abx").innerHTML=opts(ORGS[o],ORGS[o].includes(prev)?prev:(ORGS[o].includes("Meropenem")?"Meropenem":ORGS[o][0]))}
+function fillForm(){$("fAbx").innerHTML=ORGS[$("fOrg").value].map((a,i)=>`<label for="fa${i}">${esc(a)}<input id="fa${i}" data-a="${esc(a)}" type="number" min="0" max="100" step="0.1" placeholder="%S"></label>`).join("")}
+fillAbx();fillForm();
+
+function pool(state,org,abx){
+  const since=+$("since").value;let s=0,n=0,k=0;
+  for(const e of entries){if(e.state!==state||e.org!==org||e.year<since)continue;const p=e.pct?.[abx];if(p==null)continue;s+=p*e.n/100;n+=e.n;k++}
+  return n?{p:Math.round(s/n*1000)/10,n,k}:null;
+}
+function natTxt(o,a){const r=NAT[o]?.[a];if(!r)return"no national figure";return(r.r?`${r.v}% resistant`:`${r.v}% S`)+` (ICMR ${r.y}${r.sec?", via summary":""})`}
+function drawMap(){
+  const o=$("org").value,a=$("abx").value;
+  $("map").innerHTML=STATES.map(([c,name,x,y])=>{const r=pool(c,o,a);const dark=r&&(r.p<60||r.p>=80);
+    return `<button type="button" class="tile${c===sel?" sel":""}${dark?" d":""}" style="grid-column:${x+1};grid-row:${y+1};background:${col(r?.p)};${r&&r.n<30?"outline:2px dashed var(--ink);outline-offset:-4px;":""}" data-s="${c}" aria-label="${esc(name)}: ${r?r.p+"% susceptible, "+r.n+" isolates":"no local data"}" title="${esc(name)}"><b>${c}</b><span>${r?Math.round(r.p):""}</span></button>`}).join("");
+}
+function drawSide(){
+  const o=$("org").value,a=$("abx").value,since=+$("since").value;
+  const mine=entries.filter(e=>e.state===sel&&e.org===o&&e.year>=since).sort((x,y)=>y.year-x.year);
+  const rows=ORGS[o].map(ab=>{const r=pool(sel,o,ab),nr=NAT[o]?.[ab],nv=nr?(nr.r?100-nr.v:nr.v):null;
+    return `<div class="row"><span${ab===a?' style="font-weight:600"':""}>${esc(ab)}</span><div class="bar">${r?`<div style="width:${r.p}%;background:${col(r.p)}"></div>`:""}${nv!=null?`<em style="left:${nv}%" title="National ${natTxt(o,ab)}"></em>`:""}</div><span class="num">${r?r.p+"%":"–"}</span></div>`}).join("");
+  const list=mine.length?`<div class="scroll"><table><thead><tr><th>Source</th><th>Year</th><th>Setting</th><th class="n">n</th><th class="n">${esc(a)}</th><th></th></tr></thead><tbody>${mine.map(e=>`<tr><td>${esc(e.fac)}, ${esc(e.city)}<div class="small">${esc(e.spec)} specimens</div></td><td>${esc(e.year)}</td><td>${esc(e.set)}</td><td class="n">${esc(e.n)}</td><td class="n">${e.pct?.[a]!=null?esc(e.pct[a])+"%":"–"}</td><td>${(e.by===uid||canAdmin)?`<button class="ghost" data-del="${esc(e.id)}" style="min-height:32px;padding:4px 8px;font-size:13px">Remove</button>`:""}</td></tr>`).join("")}</tbody></table></div>`
+    :`<p class="small">No antibiogram for ${esc(o)} has been added for ${esc(SN[sel])}${since?" from "+since+" onward":""}. Until one is, use your own lab's data and the national figure below.</p>`;
+  $("side").innerHTML=`<h2>${esc(SN[sel])}</h2><p class="small">${esc(o)} · ${mine.length} source${mine.length===1?"":"s"} · bars are pooled %S, weighted by isolates; the black tick marks the national ICMR figure where one exists.</p><div class="rows">${rows}</div><p style="font-size:14px"><b>National, ${esc(a)}:</b> ${esc(natTxt(o,a))}</p>${list}<p style="margin-top:12px"><button class="ghost" type="button" id="addHere">Add data for ${esc(SN[sel])}</button></p>`;
+}
+function draw(){drawMap();drawSide()}
+function drawNat(){
+  let h="<thead><tr><th>Organism</th><th>Antibiotic</th><th class='n'>Latest</th><th class='n'>Previous year</th><th>Note</th></tr></thead><tbody>";
+  for(const o in NAT)for(const a in NAT[o]){const r=NAT[o][a];h+=`<tr><td>${esc(o)}</td><td>${esc(a)}</td><td class="n">${r.v}% ${r.r?"R":"S"} (${r.y})</td><td class="n">${r.p!=null?r.p+"% S (2023)":"–"}</td><td class="small">${esc([r.sec?"from a published summary":"",r.note||""].filter(Boolean).join("; "))}</td></tr>`}
+  $("natT").innerHTML=h+"</tbody>";
+}
+drawNat();draw();
+
+$("org").addEventListener("change",()=>{fillAbx();draw()});
+$("abx").addEventListener("change",draw);$("since").addEventListener("change",draw);
+$("fOrg").addEventListener("change",fillForm);
+$("map").addEventListener("click",e=>{const t=e.target.closest("[data-s]");if(t){sel=t.dataset.s;draw()}});
+$("side").addEventListener("click",async e=>{
+  if(e.target.id==="addHere"){$("fState").value=sel;$("fOrg").value=$("org").value;fillForm();$("addh").scrollIntoView({behavior:"smooth"});$("fCity").focus({preventScroll:true});return}
+  const d=e.target.dataset.del;if(!d||!db)return;
+  if(e.target.dataset.sure!=="1"){e.target.dataset.sure="1";e.target.textContent="Confirm remove";return}
+  try{await db.collection("entries").doc(d).delete()}catch(err){e.target.textContent="Not allowed"}
+});
+
+$("f").addEventListener("submit",async ev=>{
+  ev.preventDefault();const m=$("fMsg");
+  if(!db){m.textContent="Shared data is not available in this view, so nothing was saved.";return}
+  const pct={};let bad=false;
+  document.querySelectorAll("#fAbx input").forEach(i=>{if(i.value==="")return;const v=+i.value;if(!(v>=0&&v<=100))bad=true;else pct[i.dataset.a]=Math.round(v*10)/10});
+  if(bad){m.textContent="Each %S must be between 0 and 100.";return}
+  if(!Object.keys(pct).length){m.textContent="Enter %S for at least one antibiotic.";return}
+  const rec={state:$("fState").value,city:$("fCity").value.trim(),fac:$("fFac").value.trim(),year:+$("fYear").value,set:$("fSet").value,spec:$("fSpec").value,org:$("fOrg").value,n:Math.round(+$("fN").value),pct,by:uid,at:Date.now()};
+  m.textContent="Saving…";
+  try{await db.collection("entries").add(rec);m.textContent=`Saved for ${SN[rec.state]}.`;document.querySelectorAll("#fAbx input").forEach(i=>i.value="");sel=rec.state;$("org").value=rec.org;fillAbx();draw()}
+  catch(err){m.textContent=err?.code==="permission_denied"?"Your access to this page is view-only, so you can't add data. Ask the owner for Contributor access.":"Could not save: "+(err?.message||"unknown error")}
+});
+
+(async()=>{
+  const u=await window.claude?.use?.("user");
+  if(u){try{uid=await u.id()}catch{}try{canAdmin=await u.canEdit()}catch{}}
+  db=await window.claude?.use?.("db");
+  if(!db){$("status").textContent="Shared data unavailable here: showing national figures only.";return}
+  const timer=setTimeout(()=>{$("status").textContent="Still waiting for shared data…"},10000);
+  db.collection("entries").limit(1000).onSnapshot(s=>{clearTimeout(timer);
+    entries=s.docs.map(d=>{const x=d.data()||{};return{...x,id:d.id,n:+x.n||0,year:+x.year||0}}).filter(e=>e.n>0&&SN[e.state]&&ORGS[e.org]);
+    const st=new Set(entries.map(e=>e.state)).size;
+    $("status").textContent=entries.length?`${entries.length} antibiogram${entries.length===1?"":"s"} from ${st} state${st===1?"":"s"}`:"No antibiograms added yet: be the first.";
+    draw()},err=>{clearTimeout(timer);$("status").textContent="Couldn't load shared data: "+(err?.message||err?.code||"error")});
+})();
+}
+</script>
